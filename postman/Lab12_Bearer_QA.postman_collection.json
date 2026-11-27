@@ -1,0 +1,123 @@
+{
+  "info": {
+    "_postman_id": "5e46a7a1-12a0-4e2d-9c31-000000000012",
+    "name": "Laboratorio 12 - Pruebas Bearer QA",
+    "description": "Coleccion de integracion: login, GET protegido y POST protegido usando DummyJSON. El token se obtiene y guarda automaticamente en el entorno QA.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Login: obtener accessToken",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"expiresInMins\": 30\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/auth/login",
+        "description": "Autentica al usuario de prueba y guarda accessToken y userId en el entorno QA. Esta llamada inicial no necesita Bearer."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login responde con HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const datos = pm.response.json();",
+              "pm.test('La respuesta contiene un accessToken', function () {",
+              "    pm.expect(datos.accessToken).to.be.a('string').and.not.empty;",
+              "});",
+              "pm.test('La respuesta identifica al usuario', function () {",
+              "    pm.expect(datos.id).to.be.a('number');",
+              "    pm.expect(datos.username).to.eql(pm.environment.get('username'));",
+              "});",
+              "",
+              "pm.environment.set('accessToken', datos.accessToken);",
+              "pm.environment.set('userId', String(datos.id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - GET: consultar usuario autenticado",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+          { "key": "Accept", "value": "application/json", "type": "text" }
+        ],
+        "url": "{{baseUrl}}/auth/me",
+        "description": "Consulta el perfil de la sesión activa enviando el JWT en Authorization: Bearer."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('GET autenticado responde con HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const usuario = pm.response.json();",
+              "pm.test('El usuario corresponde a la cuenta de QA', function () {",
+              "    pm.expect(usuario.username).to.eql(pm.environment.get('username'));",
+              "    pm.expect(String(usuario.id)).to.eql(pm.environment.get('userId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - POST: crear carrito con Bearer",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}", "type": "text" },
+          { "key": "Content-Type", "value": "application/json", "type": "text" },
+          { "key": "Accept", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": {{userId}},\n  \"products\": [\n    {\n      \"id\": 144,\n      \"quantity\": 2\n    },\n    {\n      \"id\": 98,\n      \"quantity\": 1\n    }\n  ]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/auth/carts/add",
+        "description": "Simula la creacion de un carrito enviando el mismo Bearer. DummyJSON devuelve el objeto de prueba, pero no lo persiste permanentemente."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('POST devuelve una respuesta exitosa', function () {",
+              "    pm.expect([200, 201]).to.include(pm.response.code);",
+              "});",
+              "const carrito = pm.response.json();",
+              "pm.test('El servidor devuelve un ID de carrito', function () {",
+              "    pm.expect(carrito.id).to.be.a('number');",
+              "});",
+              "pm.test('El carrito pertenece al usuario de QA', function () {",
+              "    pm.expect(String(carrito.userId)).to.eql(pm.environment.get('userId'));",
+              "});",
+              "pm.test('El carrito contiene los productos enviados', function () {",
+              "    pm.expect(carrito.products).to.be.an('array').that.is.not.empty;",
+              "});",
+              "pm.environment.set('createdCartId', String(carrito.id));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

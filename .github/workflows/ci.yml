@@ -1,0 +1,73 @@
+name: Laboratorio 12 - Newman y Testcontainers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas-api-newman:
+    name: Pruebas API con Newman
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Ejecutar colección Postman en entorno QA
+        run: >-
+          npx --yes newman run postman/Lab12_Bearer_QA.postman_collection.json
+          -e postman/QA_DummyJSON.postman_environment.json
+          --reporters cli,junit
+          --reporter-junit-export newman-report.xml
+
+      - name: Guardar reporte Newman
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-newman
+          path: newman-report.xml
+          if-no-files-found: ignore
+
+  pruebas-integracion-testcontainers:
+    name: Prueba de integracion con PostgreSQL y Testcontainers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      - name: Configurar Java 25 y Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: testcontainers-demo/pom.xml
+
+      - name: Verificar Java y Maven
+        run: |
+          java --version
+          mvn --version
+          docker version
+
+      - name: Ejecutar prueba automatizada con Testcontainers
+        run: mvn -B -f testcontainers-demo/pom.xml test
+
+      - name: Guardar resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-testcontainers
+          path: testcontainers-demo/target/surefire-reports/
+          if-no-files-found: ignore
