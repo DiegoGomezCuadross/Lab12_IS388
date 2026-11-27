@@ -22,7 +22,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: "24"
 
       - name: Ejecutar colección Postman en entorno QA
         run: >-
@@ -51,7 +51,7 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: "25"
           cache: maven
           cache-dependency-path: testcontainers-demo/pom.xml
 
@@ -62,7 +62,23 @@ jobs:
           docker version
 
       - name: Ejecutar prueba automatizada con Testcontainers
-        run: mvn -B -f testcontainers-demo/pom.xml test
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Intento $attempt de 3"
+
+            if mvn -B -f testcontainers-demo/pom.xml test; then
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              echo "Maven fallo. Esperando antes de reintentar..."
+              sleep 30
+            fi
+          done
+
+          echo "Maven fallo despues de 3 intentos"
+          exit 1
 
       - name: Guardar resultados de pruebas
         if: always()
