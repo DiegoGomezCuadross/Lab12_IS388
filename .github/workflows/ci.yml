@@ -61,6 +61,20 @@ jobs:
           mvn --version
           docker version
 
+      - name: Diagnosticar Docker para Testcontainers
+        run: |
+          echo "=== DOCKER HOST ==="
+          echo "DOCKER_HOST=${DOCKER_HOST:-no definido}"
+
+          echo "=== SOCKET DOCKER ==="
+          ls -l /var/run/docker.sock || true
+
+          echo "=== INFORMACION DEL SERVIDOR ==="
+          docker info --format '{{.ServerVersion}}'
+
+          echo "=== CONTEXTO DOCKER ==="
+          docker context ls
+
       - name: Ejecutar prueba automatizada con Testcontainers
         shell: bash
         run: |
